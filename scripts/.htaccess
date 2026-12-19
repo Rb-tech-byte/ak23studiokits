@@ -1,0 +1,2 @@
+# Deny all access to maintenance scripts
+Require all denied

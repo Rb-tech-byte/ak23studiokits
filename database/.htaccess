@@ -1,0 +1,2 @@
+# Deny all access to database schema and documentation
+Require all denied

@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+storage/jwt_secret.key
+storage/keys/*.pem
+storage/cache/ratelimit/*.cache
+storage/cache/og/
+
+# Deployment archives (>100MB rejected by GitHub)
+*.zip
+*.tar.gz
+
+# Logs and databases
+*.log
+*.sqlite
+*.db
+api/debug.log
+dashboard/debug.log
+database/ak23studiokits-mic.sql
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Editor and IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# AI / Assistant folders
+.gemini/
+brain/
+scratch/
+
+# If you use git archive or zip scripts to package for production, 
+# ensuring node_modules and .env are here prevents them from being uploaded!
+# NOTE: dist/ is NOT ignored here so that your compiled production frontend assets 
+# are included in the git repository and server zip!

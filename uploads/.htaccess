@@ -1,0 +1,29 @@
+# AK23 StudioKit Uploads Security Policy
+# Prevent direct execution of script files
+
+<FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|phps|inc|sh|cgi|pl|py|exe|dll|asp|aspx|jsp|phar|bat|cmd)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Allow,Deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+# Enable Cross-Origin Resource Sharing (CORS) for media assets (Audio, Images, Documents)
+<IfModule mod_headers.c>
+    Header always set Access-Control-Allow-Origin "*"
+    Header always set Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+    Header always set Access-Control-Allow-Headers "*"
+</IfModule>

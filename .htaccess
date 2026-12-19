@@ -1,0 +1,79 @@
+# ============================================================
+# AK23 STUDIO KITS - .htaccess
+# ============================================================
+
+Options -Indexes
+Options +FollowSymLinks
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Pass Authorization Header to PHP environment in Apache
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Redirect root and index.html to index.php to avoid serving the raw uncompiled index.html
+    RewriteRule ^$ index.php [L]
+    RewriteRule ^index\.html$ index.php [L]
+
+    # 1. API v1 Master Router (Direct all /api/v1 calls to api/v1/index.php)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^api/v1/(.*)$ api/v1/index.php?request=$1 [QSA,L]
+    RewriteRule ^api/v1/?$ api/v1/index.php [QSA,L]
+
+    # 2. Legacy API gateway (api/)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^api/(.*)$ api/index.php [QSA,L]
+
+    # 3. Real existing files pass through (pos.php, images, etc.)
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+
+    # 4. Real directories pass through (uploads, assets, etc.)
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # 5. Invoice & POS Receipt Viewer
+    RewriteRule ^dashboard/view-invoice/([^/]+)/([^/]+)/?$ dashboard/view-invoice.php?id=$1&format=$2 [QSA,L]
+    RewriteRule ^dashboard/view-invoice/([^/]+)/?$ dashboard/view-invoice.php?id=$1 [QSA,L]
+
+    # 6. SPA catch-all — all remaining routes (React)
+    # Use index.php to support dynamic meta tags/SEO
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L,QSA]
+
+</IfModule>
+
+<IfModule mod_dir.c>
+    DirectoryIndex index.php index.html
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+</IfModule>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/html "access plus 0 seconds"
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json
+</IfModule>
+
+<FilesMatch "(\.env.*|package(-lock)?\.json|vite\.config\.(ts|js)|tsconfig.*\.json|postcss\.config\..*|\.(sql|sqlite|key|pem|log|zip|bak|tmp))$">
+    Require all denied
+</FilesMatch>
+
+# php -- BEGIN cPanel-generated handler (enable on cPanel server if needed)
+# <IfModule mime_module>
+#   AddHandler application/x-httpd-ea-php83 .php .php8 .phtml
+# </IfModule>
+# php -- END cPanel-generated handler

@@ -1,0 +1,7 @@
+# Deny access to sensitive files (never block JSON specs or public assets)
+<FilesMatch "\.(log|db|env|bak|sql)$">
+    Require all denied
+</FilesMatch>
+
+# Disable directory listing
+Options -Indexes

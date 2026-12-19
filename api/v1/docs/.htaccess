@@ -1,0 +1,4 @@
+# Allow openapi.json to be served to Swagger UI
+<FilesMatch "^openapi\.json$">
+    Require all granted
+</FilesMatch>

@@ -1,0 +1,12 @@
+{
+    "require": {
+        "phpmailer/phpmailer": "^7.0",
+        "firebase/php-jwt": "^7.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\Api\\V1\\": "api/v1/src/",
+            "Selcom\\ApigwClient\\": "api/v1/src/Services/Selcom/"
+        }
+    }
+}

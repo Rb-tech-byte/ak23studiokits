@@ -1,0 +1,19 @@
+# AK23 StudioKit Uploads Security Policy - Reviews
+# Prevent direct execution of script files
+
+<FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|phps|inc|sh|cgi|pl|py|exe|dll|asp|aspx|jsp|phar|bat|cmd)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Allow,Deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Enable CORS so frontend dev servers (e.g. Vite on 5173) can load images/media
+<IfModule mod_headers.c>
+    Header always set Access-Control-Allow-Origin "*"
+    Header always set Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+    Header always set Access-Control-Allow-Headers "*"
+</IfModule>
