@@ -1,0 +1,166 @@
+name: CI/CD — Build & Deploy to cPanel
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cpanel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-verify:
+    name: CI — Build Frontend, Install PHP Deps & Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Build production JS/CSS bundle (Vite + postbuild)
+        run: npm run build
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo, pdo_mysql, mbstring, curl, openssl, gd
+          tools: composer:v2
+
+      - name: Install production Composer dependencies
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+      - name: Lint PHP entrypoints, API, migrations, and dashboard
+        run: |
+          php -l index.php
+          php -l webhook_selcom.php
+          php -l database/migrate.php
+          find api dashboard -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Upload built production artifacts
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-build
+          retention-days: 3
+          path: |
+            dist/
+            assets/
+            vendor/
+
+  deploy-cpanel:
+    name: CD — Sync to cPanel & Run DB Migrations
+    needs: build-and-verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check cPanel deployment secrets
+        id: check-secrets
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_SSH_KEY: ${{ secrets.CPANEL_SSH_KEY }}
+        run: |
+          if [ -z "$CPANEL_HOST" ] || [ -z "$CPANEL_USER" ] || [ -z "$CPANEL_SSH_KEY" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Skipping cPanel deploy — add CPANEL_HOST, CPANEL_USER, and CPANEL_SSH_KEY in GitHub Repository Secrets (see DEPLOY.md)."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check-secrets.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Download built production artifacts (dist, assets, vendor)
+        if: steps.check-secrets.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: production-build
+          path: .
+
+      - name: Configure SSH client
+        if: steps.check-secrets.outputs.configured == 'true'
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          CPANEL_SSH_KEY: ${{ secrets.CPANEL_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$CPANEL_SSH_KEY" > ~/.ssh/cpanel_deploy_key
+          chmod 600 ~/.ssh/cpanel_deploy_key
+          SSH_PORT="${CPANEL_SSH_PORT:-22}"
+          ssh-keyscan -p "$SSH_PORT" -H "$CPANEL_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Sync fresh codebase to cPanel (cleaning stale files, preserving live data)
+        if: steps.check-secrets.outputs.configured == 'true'
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          CPANEL_DEPLOY_PATH: ${{ secrets.CPANEL_DEPLOY_PATH }}
+        run: |
+          SSH_PORT="${CPANEL_SSH_PORT:-22}"
+          DEPLOY_PATH="${CPANEL_DEPLOY_PATH:-public_html}"
+
+          # Ensure target directory exists on server
+          ssh -i ~/.ssh/cpanel_deploy_key -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new \
+            "${CPANEL_USER}@${CPANEL_HOST}" "mkdir -p ${DEPLOY_PATH}"
+
+          # Rsync codebase + fresh dist/assets/vendor, deleting old/removed code files
+          # while strictly preserving live server .env, uploads/, storage/, and cPanel dirs
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/cpanel_deploy_key -p ${SSH_PORT} -o StrictHostKeyChecking=accept-new" \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='.cpanel.yml' \
+            --exclude='.env' \
+            --exclude='.env.production' \
+            --exclude='.env.local' \
+            --exclude='node_modules/' \
+            --exclude='tests/' \
+            --exclude='uploads/' \
+            --exclude='storage/' \
+            --exclude='.well-known/' \
+            --exclude='cgi-bin/' \
+            --exclude='error_log' \
+            --exclude='php.ini' \
+            --exclude='.user.ini' \
+            --exclude='*.zip' \
+            ./ "${CPANEL_USER}@${CPANEL_HOST}:${DEPLOY_PATH}/"
+
+      - name: Run server-side DB migrations, permissions & health check
+        if: steps.check-secrets.outputs.configured == 'true'
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          CPANEL_DEPLOY_PATH: ${{ secrets.CPANEL_DEPLOY_PATH }}
+          HEALTH_URL: ${{ secrets.HEALTH_URL }}
+        run: |
+          SSH_PORT="${CPANEL_SSH_PORT:-22}"
+          DEPLOY_PATH="${CPANEL_DEPLOY_PATH:-public_html}"
+          CHECK_URL="${HEALTH_URL:-https://ak23studiokits.com/api/v1/health}"
+
+          ssh -i ~/.ssh/cpanel_deploy_key -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new \
+            "${CPANEL_USER}@${CPANEL_HOST}" \
+            "cd ${DEPLOY_PATH} && chmod +x scripts/deploy_cpanel.sh && SKIP_GIT_PULL=1 HEALTH_URL='${CHECK_URL}' bash scripts/deploy_cpanel.sh"

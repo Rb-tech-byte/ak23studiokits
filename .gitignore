@@ -22,6 +22,9 @@ storage/cache/og/
 api/debug.log
 dashboard/debug.log
 database/ak23studiokits-mic.sql
+database/ak23studiokits_ak.sql
+database/*_dump*.sql
+storage/backups/
 
 # System files
 .DS_Store
