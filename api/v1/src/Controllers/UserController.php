@@ -275,13 +275,16 @@ class UserController
                 oi.product_id,
                 oi.discount_price_usd,
                 oi.discount_price_tzs,
-                p.name as product_name,
-                p.slug as product_slug,
-                p.image_url as product_image,
-                p.price_usd as original_price_usd
+                COALESCE(p.name, b.name) as product_name,
+                COALESCE(p.slug, b.slug) as product_slug,
+                COALESCE(p.image_url, b.image_url) as product_image,
+                COALESCE(p.price_usd, b.bundle_price) as original_price_usd,
+                COALESCE(p.price_tzs, b.bundle_price_tzs) as original_price_tzs,
+                CASE WHEN b.id IS NOT NULL AND p.id IS NULL THEN 'bundle' ELSE 'product' END as item_type
             FROM offers o
             LEFT JOIN offer_items oi ON o.id = oi.offer_id
             LEFT JOIN products p ON oi.product_id = p.id
+            LEFT JOIN bundles b ON oi.product_id = b.id
             WHERE o.ends_at IS NULL OR o.ends_at >= NOW()
             ORDER BY o.created_at DESC
         ");
@@ -308,8 +311,10 @@ class UserController
                     'product_slug'        => $row['product_slug'],
                     'product_image'       => $row['product_image'],
                     'original_price_usd'  => (float)$row['original_price_usd'],
+                    'original_price_tzs'  => (float)$row['original_price_tzs'],
                     'discount_price_usd'  => (float)$row['discount_price_usd'],
                     'discount_price_tzs'  => (float)$row['discount_price_tzs'],
+                    'item_type'           => $row['item_type'],
                 ];
             }
         }

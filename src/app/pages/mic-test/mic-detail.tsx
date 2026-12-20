@@ -277,7 +277,7 @@ export function MicDetail() {
     <div className="min-h-screen bg-[#0A0A0F] text-white py-4 sm:py-8 font-sans">
       <div className="container mx-auto px-4 max-w-5xl">
         {/* Back Navigation */}
-        <Link to="/mic-test/all" className="inline-flex items-center gap-2 text-[10px] font-black text-gray-500 uppercase tracking-widest mb-6 hover:text-white transition-colors">
+        <Link to="/mic-test" className="inline-flex items-center gap-2 text-[10px] font-black text-gray-500 uppercase tracking-widest mb-6 hover:text-white transition-colors">
           <ArrowLeft className="h-3 w-3" />
           Back to all mics
         </Link>

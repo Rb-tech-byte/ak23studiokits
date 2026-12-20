@@ -145,7 +145,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 }
 
-$products = $pdo->query("SELECT id, name, price_usd, price_tzs, image_url FROM products WHERE is_active = 1 ORDER BY name ASC")->fetchAll(PDO::FETCH_ASSOC);
+$products = $pdo->query("
+    SELECT id, name, price_usd, price_tzs, image_url, 'product' AS item_type
+    FROM products
+    WHERE is_active = 1
+    ORDER BY name ASC
+")->fetchAll(PDO::FETCH_ASSOC);
+
+$bundles = [];
+try {
+    $bundles = $pdo->query("
+        SELECT id, name, bundle_price AS price_usd, bundle_price_tzs AS price_tzs, image_url, 'bundle' AS item_type
+        FROM bundles
+        WHERE is_active = 1
+        ORDER BY name ASC
+    ")->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {
+    $bundles = [];
+}
+
+$allOfferProducts = array_merge($products, $bundles);
+usort($allOfferProducts, function ($a, $b) {
+    return strcasecmp($a['name'] ?? '', $b['name'] ?? '');
+});
 $offers = $pdo->query("
     SELECT o.*,
            COUNT(oi.id) AS item_count
@@ -385,7 +407,7 @@ $offers = $pdo->query("
 
 <script>
 const EXCHANGE_RATE = <?= EXCHANGE_RATE ?>;
-const products = <?= json_encode($products, JSON_UNESCAPED_UNICODE) ?>;
+const products = <?= json_encode($allOfferProducts, JSON_UNESCAPED_UNICODE) ?>;
 const offerMap = {};
 <?php foreach ($offers as $o):
     $it = $pdo->prepare("SELECT * FROM offer_items WHERE offer_id = ?");
@@ -417,6 +439,23 @@ function toggleDurationInput() {
     }
 }
 
+// Escape helper for safe HTML attributes / labels
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function getTypeBadge(itemType) {
+    if (itemType === 'bundle') {
+        return `<span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:0.65rem;font-weight:700;text-transform:uppercase;background:rgba(251,176,52,0.18);color:#FBB034;border:1px solid rgba(251,176,52,0.35);vertical-align:middle;">Bundle</span>`;
+    }
+    return '';
+}
+
 // Custom Searchable Select Logic
 function createSearchableSelect(selectedId = '') {
     const wrapper = document.createElement('div');
@@ -424,27 +463,28 @@ function createSearchableSelect(selectedId = '') {
     wrapper.style.position = 'relative';
     
     const selectedProduct = products.find(p => p.id === selectedId);
+    const placeholderImg = 'https://via.placeholder.com/40';
     
     wrapper.innerHTML = `
         <div class="search-trigger" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 12px; cursor: pointer;">
-            <img src="${selectedProduct?.image_url || 'https://via.placeholder.com/40'}" style="width: 32px; height: 32px; border-radius: 6px; object-fit: cover;">
-            <div style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem;">
-                ${selectedProduct?.name || 'Select a product...'}
+            <img src="${escapeHtml(selectedProduct?.image_url || placeholderImg)}" style="width: 32px; height: 32px; border-radius: 6px; object-fit: cover;">
+            <div class="trigger-label" style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem;">
+                ${selectedProduct ? `${escapeHtml(selectedProduct.name)}${getTypeBadge(selectedProduct.item_type)}` : 'Select a product or bundle...'}
             </div>
             <i class='bx bx-chevron-down'></i>
         </div>
-        <input type="hidden" name="product_id[]" value="${selectedId}">
+        <input type="hidden" name="product_id[]" value="${escapeHtml(selectedId)}">
         <div class="search-dropdown" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: var(--bg-card); border: 2px solid var(--brand-primary); border-radius: 12px; z-index: 9999; margin-top: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3); overflow: hidden;">
             <div style="padding: 0.5rem; border-bottom: 1px solid var(--border-color);">
-                <input type="text" class="form-control product-search-input" placeholder="Search products..." style="background: var(--bg-dark); color: var(--text-primary); border: 1px solid var(--border-color);">
+                <input type="text" class="form-control product-search-input" placeholder="Search products or bundles..." style="background: var(--bg-dark); color: var(--text-primary); border: 1px solid var(--border-color);">
             </div>
             <div class="product-list" style="max-height: 250px; overflow-y: auto;">
                 ${products.map(p => `
-                    <div class="product-option" data-id="${p.id}" data-name="${p.name}" data-img="${p.image_url}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; cursor: pointer; transition: 0.2s;">
-                        <img src="${p.image_url}" style="width: 32px; height: 32px; border-radius: 6px; object-fit: cover;">
-                        <div>
-                            <div style="font-size: 0.9rem; font-weight: 500;">${p.name}</div>
-                            <div style="font-size: 0.75rem; color: var(--text-muted);">Normal: TZS ${parseFloat(p.price_tzs).toLocaleString()}</div>
+                    <div class="product-option" data-id="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-img="${escapeHtml(p.image_url || placeholderImg)}" data-type="${escapeHtml(p.item_type || 'product')}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; cursor: pointer; transition: 0.2s;">
+                        <img src="${escapeHtml(p.image_url || placeholderImg)}" style="width: 32px; height: 32px; border-radius: 6px; object-fit: cover;">
+                        <div style="min-width:0;">
+                            <div style="font-size: 0.9rem; font-weight: 500;">${escapeHtml(p.name)}${getTypeBadge(p.item_type)}</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Normal: TZS ${parseFloat(p.price_tzs || 0).toLocaleString()}</div>
                         </div>
                     </div>
                 `).join('')}
@@ -453,6 +493,7 @@ function createSearchableSelect(selectedId = '') {
     `;
     
     const trigger = wrapper.querySelector('.search-trigger');
+    const triggerLabel = wrapper.querySelector('.trigger-label');
     const dropdown = wrapper.querySelector('.search-dropdown');
     const searchInput = wrapper.querySelector('.product-search-input');
     const list = wrapper.querySelector('.product-list');
@@ -473,7 +514,8 @@ function createSearchableSelect(selectedId = '') {
         const term = e.target.value.toLowerCase();
         list.querySelectorAll('.product-option').forEach(opt => {
             const name = opt.dataset.name.toLowerCase();
-            opt.style.display = name.includes(term) ? 'flex' : 'none';
+            const type = (opt.dataset.type || 'product').toLowerCase();
+            opt.style.display = (name.includes(term) || type.includes(term)) ? 'flex' : 'none';
         });
     });
     
@@ -482,9 +524,10 @@ function createSearchableSelect(selectedId = '') {
             const id = opt.dataset.id;
             const name = opt.dataset.name;
             const img = opt.dataset.img;
+            const type = opt.dataset.type || 'product';
             
             trigger.querySelector('img').src = img;
-            trigger.querySelector('div').innerText = name;
+            triggerLabel.innerHTML = `${escapeHtml(name)}${getTypeBadge(type)}`;
             hiddenInput.value = id;
             dropdown.style.display = 'none';
         });

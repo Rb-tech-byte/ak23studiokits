@@ -1,40 +1,52 @@
+import { lazy, Suspense, type ReactNode } from "react";
 import { createBrowserRouter } from "react-router";
 import { RootLayout } from "./root-layout";
 import { Home } from "./pages/home";
-import { Products } from "./pages/products";
-import { ProductDetail } from "./pages/product-detail";
-import { Bundles } from "./pages/bundles";
-import { BundleDetail } from "./pages/bundle-detail";
-import { Cart } from "./pages/cart";
-import { Checkout } from "./pages/checkout";
-import { CheckoutStatus } from "./pages/checkout-status";
-import { About } from "./pages/about";
-import { Terms } from "./pages/terms";
-import { Privacy } from "./pages/privacy";
-import { RefundPolicy } from "./pages/refund-policy";
-import { Review } from "./pages/review";
-import { AdminReviews } from "./pages/dashboard/Reviews";
-import { Auth } from "./pages/auth";
-import { AdminLogin } from "./pages/admin-login";
-import { UserDashboard } from "./pages/dashboard/UserDashboard";
-import { Overview } from "./pages/dashboard/Overview";
-import { Library } from "./pages/dashboard/Library";
-import { Orders } from "./pages/dashboard/Orders";
-import { Settings } from "./pages/dashboard/Settings";
-import { NotFound } from "./pages/not-found";
-import { Share } from "./pages/share";
-import { Offers } from "./pages/offers";
-import { SharedLanding } from "./pages/shared-landing";
-import { AffiliateDashboard } from "./pages/affiliate-dashboard";
 import { ProtectedRoute } from "./components/ProtectedRoute";
-import { SharedInvoice } from './pages/shared-invoice';
-import { MicTestLanding } from './pages/mic-test/landing';
-import { AllMics } from './pages/mic-test/all-mics';
-import { MicDetail } from './pages/mic-test/mic-detail';
-import { MicCompare } from './pages/mic-test/compare';
-import { AdsLanding } from './pages/ads/AdsLanding';
-import { AdDetail } from './pages/ads/AdDetail';
-import { RouteErrorBoundary } from './components/RouteErrorBoundary';
+import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
+
+// Route-level code splitting: lazy-load non-home pages to reduce initial bundle size
+const Products = lazy(() => import("./pages/products").then((m) => ({ default: m.Products })));
+const ProductDetail = lazy(() => import("./pages/product-detail").then((m) => ({ default: m.ProductDetail })));
+const Bundles = lazy(() => import("./pages/bundles").then((m) => ({ default: m.Bundles })));
+const BundleDetail = lazy(() => import("./pages/bundle-detail").then((m) => ({ default: m.BundleDetail })));
+const Cart = lazy(() => import("./pages/cart").then((m) => ({ default: m.Cart })));
+const Checkout = lazy(() => import("./pages/checkout").then((m) => ({ default: m.Checkout })));
+const CheckoutStatus = lazy(() => import("./pages/checkout-status").then((m) => ({ default: m.CheckoutStatus })));
+const About = lazy(() => import("./pages/about").then((m) => ({ default: m.About })));
+const Terms = lazy(() => import("./pages/terms").then((m) => ({ default: m.Terms })));
+const Privacy = lazy(() => import("./pages/privacy").then((m) => ({ default: m.Privacy })));
+const RefundPolicy = lazy(() => import("./pages/refund-policy").then((m) => ({ default: m.RefundPolicy })));
+const Review = lazy(() => import("./pages/review").then((m) => ({ default: m.Review })));
+const AdminReviews = lazy(() => import("./pages/dashboard/Reviews").then((m) => ({ default: m.AdminReviews })));
+const Auth = lazy(() => import("./pages/auth").then((m) => ({ default: m.Auth })));
+const AdminLogin = lazy(() => import("./pages/admin-login").then((m) => ({ default: m.AdminLogin })));
+const UserDashboard = lazy(() => import("./pages/dashboard/UserDashboard").then((m) => ({ default: m.UserDashboard })));
+const Overview = lazy(() => import("./pages/dashboard/Overview").then((m) => ({ default: m.Overview })));
+const Library = lazy(() => import("./pages/dashboard/Library").then((m) => ({ default: m.Library })));
+const Orders = lazy(() => import("./pages/dashboard/Orders").then((m) => ({ default: m.Orders })));
+const Settings = lazy(() => import("./pages/dashboard/Settings").then((m) => ({ default: m.Settings })));
+const NotFound = lazy(() => import("./pages/not-found").then((m) => ({ default: m.NotFound })));
+const Share = lazy(() => import("./pages/share").then((m) => ({ default: m.Share })));
+const Offers = lazy(() => import("./pages/offers").then((m) => ({ default: m.Offers })));
+const SharedLanding = lazy(() => import("./pages/shared-landing").then((m) => ({ default: m.SharedLanding })));
+const AffiliateDashboard = lazy(() => import("./pages/affiliate-dashboard").then((m) => ({ default: m.AffiliateDashboard })));
+const SharedInvoice = lazy(() => import("./pages/shared-invoice").then((m) => ({ default: m.SharedInvoice })));
+const AllMics = lazy(() => import("./pages/mic-test/all-mics").then((m) => ({ default: m.AllMics })));
+const MicDetail = lazy(() => import("./pages/mic-test/mic-detail").then((m) => ({ default: m.MicDetail })));
+const MicCompare = lazy(() => import("./pages/mic-test/compare").then((m) => ({ default: m.MicCompare })));
+const AdsLanding = lazy(() => import("./pages/ads/AdsLanding").then((m) => ({ default: m.AdsLanding })));
+const AdDetail = lazy(() => import("./pages/ads/AdDetail").then((m) => ({ default: m.AdDetail })));
+
+const RouteLoader = () => (
+  <div className="min-h-[50vh] flex items-center justify-center">
+    <div className="h-8 w-8 rounded-full border-2 border-[#F59E0B]/30 border-t-[#F59E0B] animate-spin" aria-label="Loading" />
+  </div>
+);
+
+const withSuspense = (node: ReactNode) => (
+  <Suspense fallback={<RouteLoader />}>{node}</Suspense>
+);
 
 const getBasename = (): string => {
   if (typeof window === 'undefined') return '/';
@@ -57,52 +69,52 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: <Home /> },
-      { path: "products", element: <Products /> },
-      { path: "products/:id", element: <ProductDetail /> },
-      { path: "bundles", element: <Bundles /> },
-      { path: "bundles/:id", element: <BundleDetail /> },
-      { path: "share", element: <Share /> },
-      { path: "offers", element: <Offers /> },
-      { path: "shared/:token", element: <SharedLanding /> },
-      { path: "shared/invoice/:token", element: <SharedInvoice /> },
-      { path: "cart", element: <Cart /> },
-      { path: "checkout", element: <ProtectedRoute><Checkout /></ProtectedRoute> },
-      { path: "checkout/status", element: <ProtectedRoute><CheckoutStatus /></ProtectedRoute> },
-      { 
-        element: <ProtectedRoute><UserDashboard /></ProtectedRoute>,
+      { path: "products", element: withSuspense(<Products />) },
+      { path: "products/:id", element: withSuspense(<ProductDetail />) },
+      { path: "bundles", element: withSuspense(<Bundles />) },
+      { path: "bundles/:id", element: withSuspense(<BundleDetail />) },
+      { path: "share", element: withSuspense(<Share />) },
+      { path: "offers", element: withSuspense(<Offers />) },
+      { path: "shared/:token", element: withSuspense(<SharedLanding />) },
+      { path: "shared/invoice/:token", element: withSuspense(<SharedInvoice />) },
+      { path: "cart", element: withSuspense(<Cart />) },
+      { path: "checkout", element: <ProtectedRoute>{withSuspense(<Checkout />)}</ProtectedRoute> },
+      { path: "checkout/status", element: <ProtectedRoute>{withSuspense(<CheckoutStatus />)}</ProtectedRoute> },
+      {
+        element: <ProtectedRoute>{withSuspense(<UserDashboard />)}</ProtectedRoute>,
         children: [
-          { 
-            path: "dashboard", 
+          {
+            path: "dashboard",
             children: [
-              { index: true, element: <Overview /> },
-              { path: "library", element: <Library /> },
-              { path: "orders", element: <Orders /> },
-              { path: "settings", element: <Settings /> },
-            { path: "reviews", element: <AdminReviews /> },
-            ]
+              { index: true, element: withSuspense(<Overview />) },
+              { path: "library", element: withSuspense(<Library />) },
+              { path: "orders", element: withSuspense(<Orders />) },
+              { path: "settings", element: withSuspense(<Settings />) },
+              { path: "reviews", element: withSuspense(<AdminReviews />) },
+            ],
           },
-          { path: "affiliate", element: <AffiliateDashboard /> },
-        ]
+          { path: "affiliate", element: withSuspense(<AffiliateDashboard />) },
+        ],
       },
-      { path: "mic-test", element: <MicTestLanding /> },
-      { path: "mic-test/all", element: <AllMics /> },
-      { path: "mic-test/all-mics", element: <AllMics /> },
-      { path: "mic-test/compare", element: <MicCompare /> },
-      { path: "mic-test/:slug", element: <MicDetail /> },
-      { path: "ads", element: <AdsLanding /> },
-      { path: "ads/:slug", element: <AdDetail /> },
-      { path: "about", element: <About /> },
-      { path: "terms", element: <Terms /> },
-      { path: "privacy", element: <Privacy /> },
-      { path: "refund-policy", element: <RefundPolicy /> },
-      { path: "refund", element: <RefundPolicy /> },
-      { path: "review", element: <Review /> },
-      { path: "auth", element: <Auth /> },
-      { path: "admin/login", element: <AdminLogin /> },
-      { path: "admin", element: <AdminLogin /> },
-      { path: "*", element: <NotFound /> },
+      { path: "mic-test", element: withSuspense(<AllMics />) },
+      { path: "mic-test/all", element: withSuspense(<AllMics />) },
+      { path: "mic-test/all-mics", element: withSuspense(<AllMics />) },
+      { path: "mic-test/compare", element: withSuspense(<MicCompare />) },
+      { path: "mic-test/:slug", element: withSuspense(<MicDetail />) },
+      { path: "ads", element: withSuspense(<AdsLanding />) },
+      { path: "ads/:slug", element: withSuspense(<AdDetail />) },
+      { path: "about", element: withSuspense(<About />) },
+      { path: "terms", element: withSuspense(<Terms />) },
+      { path: "privacy", element: withSuspense(<Privacy />) },
+      { path: "refund-policy", element: withSuspense(<RefundPolicy />) },
+      { path: "refund", element: withSuspense(<RefundPolicy />) },
+      { path: "review", element: withSuspense(<Review />) },
+      { path: "auth", element: withSuspense(<Auth />) },
+      { path: "admin/login", element: withSuspense(<AdminLogin />) },
+      { path: "admin", element: withSuspense(<AdminLogin />) },
+      { path: "*", element: withSuspense(<NotFound />) },
     ],
   },
 ], {
-  basename: getBasename()
+  basename: getBasename(),
 });

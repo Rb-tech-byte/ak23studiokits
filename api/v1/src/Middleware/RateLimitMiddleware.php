@@ -5,6 +5,9 @@ namespace App\Api\V1\Middleware;
 
 use App\Api\V1\Http\Request;
 use App\Api\V1\Http\Response;
+use App\Api\V1\Security\JwtManager;
+use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
 
 /**
  * High-Speed Memory-Cached Rate Limiting Middleware
@@ -38,22 +41,25 @@ class RateLimitMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
-        // 2. Identify connection identifier and limit
-        $clientId = $request->getHeader('X-Client-ID') 
-            ?? $request->getHeader('x-client-id')
-            ?? $request->getAttribute('client_id');
+        // 2. Identify connection identifier and limit.
+        // Security: Never trust raw unverified X-Client-ID headers or unverified JWT payloads
+        // to grant elevated machine rate limits. Only verified signed JWTs or already-authenticated
+        // request attributes qualify for the machine tier.
+        $clientId = $request->getAttribute('client_id');
 
         if (empty($clientId)) {
             $authHeader = $request->getHeader('Authorization') ?? $request->getHeader('authorization');
             if (!empty($authHeader) && preg_match('/Bearer\s+(\S+)/i', (string)$authHeader, $matches)) {
-                $jwtParts = explode('.', $matches[1]);
-                if (count($jwtParts) === 3) {
-                    $jwtPayload = json_decode((string)base64_decode(strtr($jwtParts[1], '-_', '+/')), true);
-                    if (!empty($jwtPayload['client_id'])) {
-                        $clientId = $jwtPayload['client_id'];
-                    } elseif (!empty($jwtPayload['sub'])) {
-                        $clientId = $jwtPayload['sub'];
+                try {
+                    $decoded = JWT::decode($matches[1], new Key(JwtManager::getSecret(), 'HS256'));
+                    if (!empty($decoded->client_id)) {
+                        $clientId = (string)$decoded->client_id;
+                    } elseif (!empty($decoded->sub)) {
+                        $clientId = (string)$decoded->sub;
                     }
+                } catch (\Throwable $e) {
+                    // Invalid/expired token — fall through to strict IP-based rate limit
+                    $clientId = null;
                 }
             }
         }
@@ -80,6 +86,11 @@ class RateLimitMiddleware implements MiddlewareInterface
 
         // 4. If limit breached, drop immediately with 429 Too Many Requests
         if ($currentCount > $limit) {
+            $jsonFlags = JSON_UNESCAPED_SLASHES;
+            $appEnv = strtolower((string)($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: 'production'));
+            if ($appEnv !== 'production') {
+                $jsonFlags |= JSON_PRETTY_PRINT;
+            }
             return new Response(429, [
                 'Content-Type'              => 'application/json; charset=UTF-8',
                 'Retry-After'               => (string)$retryAfter,
@@ -87,14 +98,14 @@ class RateLimitMiddleware implements MiddlewareInterface
                 'X-RateLimit-Remaining'     => '0',
                 'X-RateLimit-Reset'         => (string)$windowReset,
                 'Access-Control-Allow-Origin' => $_SERVER['HTTP_ORIGIN'] ?? '*',
-            ], json_encode([
+            ], (string)json_encode([
                 'error'       => 'rate_limit_exceeded',
                 'message'     => 'Velocity limit exceeded. Too many requests. Please throttle your traffic.',
                 'status'      => 429,
                 'limit'       => $limit,
                 'retry_after' => $retryAfter,
                 'timestamp'   => gmdate('Y-m-d\TH:i:s\Z'),
-            ], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+            ], $jsonFlags));
         }
 
         // 5. Pass downstream to next handler
@@ -121,6 +132,18 @@ class RateLimitMiddleware implements MiddlewareInterface
         }
 
         // 2. High-speed file-based atomic counter
+        // Probabilistic garbage collection of expired cache files (~0.2% of requests)
+        if (mt_rand(1, 500) === 1) {
+            $cutoff = time() - max($ttl * 5, 300);
+            $stale = @glob($this->cacheDir . '/*.cache');
+            if (is_array($stale)) {
+                foreach ($stale as $oldFile) {
+                    if (@filemtime($oldFile) < $cutoff) {
+                        @unlink($oldFile);
+                    }
+                }
+            }
+        }
         $file = $this->cacheDir . '/' . md5($key) . '.cache';
         $fp = @fopen($file, 'c+');
         if ($fp) {

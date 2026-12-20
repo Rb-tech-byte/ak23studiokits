@@ -803,10 +803,19 @@ class EcosystemController
         if (!empty($offerIds)) {
             $inClause = implode(',', array_fill(0, count($offerIds), '?'));
             $itemStmt = $this->db->prepare("
-                SELECT oi.*, p.name AS product_name, p.slug AS product_slug, p.image_url, p.price_usd AS orig_price_usd, p.price_tzs AS orig_price_tzs, p.rating_average
+                SELECT oi.*,
+                       COALESCE(p.name, b.name) AS product_name,
+                       COALESCE(p.slug, b.slug) AS product_slug,
+                       COALESCE(p.image_url, b.image_url) AS image_url,
+                       COALESCE(p.price_usd, b.bundle_price) AS orig_price_usd,
+                       COALESCE(p.price_tzs, b.bundle_price_tzs) AS orig_price_tzs,
+                       COALESCE(p.rating_average, 0) AS rating_average,
+                       CASE WHEN b.id IS NOT NULL AND p.id IS NULL THEN 'bundle' ELSE 'product' END AS item_type
                 FROM offer_items oi
-                JOIN products p ON oi.product_id = p.id
+                LEFT JOIN products p ON oi.product_id = p.id
+                LEFT JOIN bundles b ON oi.product_id = b.id
                 WHERE oi.offer_id IN ({$inClause})
+                  AND (p.id IS NOT NULL OR b.id IS NOT NULL)
                 ORDER BY oi.id ASC
             ");
             $itemStmt->execute($offerIds);
@@ -855,10 +864,19 @@ class EcosystemController
         }
 
         $itemStmt = $this->db->prepare("
-            SELECT oi.*, p.name AS product_name, p.slug AS product_slug, p.image_url, p.price_usd AS orig_price_usd, p.price_tzs AS orig_price_tzs, p.rating_average
+            SELECT oi.*,
+                   COALESCE(p.name, b.name) AS product_name,
+                   COALESCE(p.slug, b.slug) AS product_slug,
+                   COALESCE(p.image_url, b.image_url) AS image_url,
+                   COALESCE(p.price_usd, b.bundle_price) AS orig_price_usd,
+                   COALESCE(p.price_tzs, b.bundle_price_tzs) AS orig_price_tzs,
+                   COALESCE(p.rating_average, 0) AS rating_average,
+                   CASE WHEN b.id IS NOT NULL AND p.id IS NULL THEN 'bundle' ELSE 'product' END AS item_type
             FROM offer_items oi
-            JOIN products p ON oi.product_id = p.id
+            LEFT JOIN products p ON oi.product_id = p.id
+            LEFT JOIN bundles b ON oi.product_id = b.id
             WHERE oi.offer_id = :oid
+              AND (p.id IS NOT NULL OR b.id IS NOT NULL)
             ORDER BY oi.id ASC
         ");
         $itemStmt->execute([':oid' => $offer['id']]);

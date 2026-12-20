@@ -21,7 +21,12 @@ class Response
 
     public static function json(array $data, int $statusCode = 200, array $headers = []): self
     {
-        $payload = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+        $appEnv = strtolower((string)($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: 'production'));
+        if ($appEnv !== 'production') {
+            $flags |= JSON_PRETTY_PRINT;
+        }
+        $payload = json_encode($data, $flags);
         if ($payload === false) {
             $payload = json_encode(['error' => 'json_encode_failed', 'message' => json_last_error_msg()]);
             $statusCode = 500;

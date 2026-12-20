@@ -164,3 +164,4 @@ jobs:
           ssh -i ~/.ssh/cpanel_deploy_key -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new \
             "${CPANEL_USER}@${CPANEL_HOST}" \
             "cd ${DEPLOY_PATH} && chmod +x scripts/deploy_cpanel.sh && SKIP_GIT_PULL=1 HEALTH_URL='${CHECK_URL}' bash scripts/deploy_cpanel.sh"
+

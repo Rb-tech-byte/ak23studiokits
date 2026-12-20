@@ -1,4 +1,4 @@
-# Allow openapi.json to be served to Swagger UI
-<FilesMatch "^openapi\.json$">
+# Allow OpenAPI spec and RapiDoc assets to be served directly
+<FilesMatch "^(openapi\.json|rapidoc-min\.js|index\.html)$">
     Require all granted
 </FilesMatch>

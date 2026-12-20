@@ -322,3 +322,4 @@ foreach ($pending as $file) {
 
 echo sprintf("[DONE] Applied %d migration(s) in batch %d.\n", count($pending), $nextBatch);
 exit(0);
+

@@ -95,15 +95,22 @@ export function AllMics() {
     <div className="min-h-screen bg-[#0A0A0F] py-12 text-white">
       <div className="container mx-auto px-4 max-w-7xl">
         {/* Header Section */}
-        <div className="mb-12">
-          <h1 className="text-4xl font-black text-white uppercase tracking-tight mb-2">ALL MICROPHONES</h1>
-          <nav className="flex items-center gap-2 text-xs font-bold text-gray-500 uppercase tracking-widest">
-            <Link to="/" className="hover:text-[#F59E0B]">Home</Link>
-            <span className="text-gray-700">/</span>
-            <Link to="/mic-test" className="hover:text-[#F59E0B]">Mic Test</Link>
-            <span className="text-gray-700">/</span>
-            <span className="text-gray-300">All Microphones</span>
-          </nav>
+        <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-4xl font-black text-white uppercase tracking-tight mb-2">MIC TEST</h1>
+            <nav className="flex items-center gap-2 text-xs font-bold text-gray-500 uppercase tracking-widest">
+              <Link to="/" className="hover:text-[#F59E0B]">Home</Link>
+              <span className="text-gray-700">/</span>
+              <span className="text-gray-300">Mic Test</span>
+            </nav>
+          </div>
+          <Link
+            to="/mic-test/compare"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-white/10 hover:border-[#F59E0B] text-white hover:text-[#F59E0B] text-xs font-black uppercase tracking-widest transition-colors"
+          >
+            <BarChart3 className="h-4 w-4" />
+            Compare Mics
+          </Link>
         </div>
 
         <div className="flex flex-col lg:flex-row gap-10">

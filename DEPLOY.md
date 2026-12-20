@@ -61,3 +61,4 @@ php database/migrate.php --status    # See applied vs pending migrations
 php database/migrate.php --dry-run   # Preview what would run
 php database/migrate.php --backup    # Backup DB & apply pending migrations
 ```
+

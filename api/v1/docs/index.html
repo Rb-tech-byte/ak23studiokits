@@ -3,118 +3,314 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AK23 Studio Kits - API v1 Core Documentation (OAuth 2.0 & Sync)</title>
-  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui.css" />
+  <title>AK23 Studio Kits — API v1 Documentation</title>
+  <meta name="description" content="Interactive OpenAPI 3.0 developer documentation for AK23 Studio Kits Core API v1 (OAuth 2.0 RSA Handshake, Stateless JWT & Full CUD Operational Layer).">
   <link rel="icon" type="image/png" href="../../../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script type="module" src="./vendor/rapidoc-min.js"></script>
   <style>
-    body {
+    :root {
+      --ak23-bg: #07070a;
+      --ak23-surface: #0f0f15;
+      --ak23-border: rgba(255, 255, 255, 0.08);
+      --ak23-accent: #f59e0b;
+      --ak23-accent-hover: #d97706;
+      --ak23-text: #f3f4f6;
+      --ak23-muted: #9ca3af;
+      --ak23-header-h: 64px;
+    }
+
+    body[data-theme="light"] {
+      --ak23-bg: #f8fafc;
+      --ak23-surface: #ffffff;
+      --ak23-border: rgba(15, 23, 42, 0.1);
+      --ak23-text: #0f172a;
+      --ak23-muted: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
       margin: 0;
       padding: 0;
-      background: #0f172a;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      height: 100%;
+      background: var(--ak23-bg);
+      color: var(--ak23-text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
-    .custom-header {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-      border-bottom: 1px solid #334155;
-      padding: 20px 32px;
+
+    .ak23-topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--ak23-header-h);
+      z-index: 1000;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      color: #f8fafc;
+      gap: 16px;
+      padding: 0 20px;
+      background: var(--ak23-surface);
+      border-bottom: 1px solid var(--ak23-border);
+      backdrop-filter: blur(12px);
     }
-    .custom-header .brand {
+
+    .ak23-brand {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
+      min-width: 0;
+      text-decoration: none;
+      color: inherit;
     }
-    .custom-header .logo-badge {
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: #0f172a;
+
+    .ak23-brand img {
+      height: 34px;
+      width: auto;
+      border-radius: 6px;
+      display: block;
+    }
+
+    .ak23-brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .ak23-brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
       font-weight: 800;
-      font-size: 16px;
-      padding: 8px 14px;
-      border-radius: 8px;
-      letter-spacing: 0.5px;
-    }
-    .custom-header h1 {
-      font-size: 20px;
-      margin: 0;
-      font-weight: 700;
       letter-spacing: -0.02em;
+      white-space: nowrap;
     }
-    .custom-header .env-badge {
-      background: #065f46;
-      color: #34d399;
+
+    .ak23-brand-title span.accent {
+      color: var(--ak23-accent);
+    }
+
+    .ak23-brand-sub {
+      font-size: 11px;
+      color: var(--ak23-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ak23-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--ak23-accent);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .ak23-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .ak23-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--ak23-border);
+      background: transparent;
+      color: var(--ak23-text);
       font-size: 12px;
       font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 9999px;
-      border: 1px solid #059669;
+      font-family: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
     }
-    .swagger-ui {
-      background: #ffffff;
-      border-radius: 12px;
-      margin: 24px auto;
-      max-width: 1400px;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
-      padding: 16px 24px 32px;
+
+    .ak23-btn:hover {
+      border-color: var(--ak23-accent);
+      color: var(--ak23-accent);
     }
-    .swagger-ui .topbar {
-      display: none;
+
+    .ak23-btn-primary {
+      background: var(--ak23-accent);
+      border-color: var(--ak23-accent);
+      color: #09090d;
+      font-weight: 700;
     }
-    .swagger-ui .info {
-      margin: 20px 0;
+
+    .ak23-btn-primary:hover {
+      background: var(--ak23-accent-hover);
+      border-color: var(--ak23-accent-hover);
+      color: #09090d;
     }
-    .swagger-ui .info .title {
-      color: #0f172a;
+
+    rapi-doc {
+      display: block;
+      position: fixed;
+      top: var(--ak23-header-h);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: calc(100vh - var(--ak23-header-h));
     }
-    .swagger-ui .btn.authorize {
-      border-color: #f59e0b;
-      color: #d97706;
+
+    .nav-slot-footer {
+      padding: 12px 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+      color: #6b7280;
+      text-align: center;
     }
-    .swagger-ui .btn.authorize svg {
-      fill: #d97706;
+
+    @media (max-width: 720px) {
+      .ak23-brand-sub,
+      .ak23-hide-mobile {
+        display: none;
+      }
+      .ak23-topbar {
+        padding: 0 12px;
+      }
     }
   </style>
 </head>
-<body>
-  <header class="custom-header">
-    <div class="brand">
-      <div class="logo-badge">AK23</div>
-      <div>
-        <h1>AK23 Studio Kits — Core Architecture v1</h1>
-        <small style="color: #94a3b8;">High-Performance OAuth2 Asymmetric Handshake &amp; In-Memory JWT Sync Engine</small>
+<body data-theme="dark">
+  <header class="ak23-topbar">
+    <a class="ak23-brand" href="../../../" title="Back to AK23 Studio Kits">
+      <img src="../../../logo.png" alt="AK23 Studio Kits" />
+      <div class="ak23-brand-text">
+        <div class="ak23-brand-title">
+          AK23 <span class="accent">API Docs</span>
+          <span class="ak23-pill">v1.2.0</span>
+        </div>
+        <div class="ak23-brand-sub">Core REST API • OAuth 2.0 RSA Handshake • Stateless JWT &amp; Full CUD</div>
       </div>
+    </a>
+
+    <div class="ak23-actions">
+      <button type="button" id="layoutToggle" class="ak23-btn ak23-hide-mobile" title="Switch layout view">
+        View: Focused
+      </button>
+      <button type="button" id="themeToggle" class="ak23-btn" title="Toggle Dark / Light theme">
+        Light Mode
+      </button>
+      <a class="ak23-btn ak23-hide-mobile" href="./openapi.json" download="ak23-openapi-v1.json">
+        OpenAPI JSON
+      </a>
+      <a class="ak23-btn ak23-btn-primary" href="../../../">
+        Storefront
+      </a>
     </div>
-    <div class="env-badge">Active Staging Engine</div>
   </header>
 
-  <div id="swagger-ui"></div>
+  <rapi-doc
+    id="ak23-rapidoc"
+    spec-url="./openapi.json"
+    theme="dark"
+    render-style="focused"
+    layout="row"
+    show-header="false"
+    show-info="true"
+    allow-try="true"
+    allow-server-selection="true"
+    allow-authentication="true"
+    allow-spec-url-load="false"
+    allow-spec-file-load="false"
+    allow-spec-file-download="true"
+    allow-search="true"
+    allow-advanced-search="true"
+    persist-auth="true"
+    use-path-in-nav-bar="false"
+    nav-item-spacing="relaxed"
+    schema-style="table"
+    default-schema-tab="schema"
+    response-area-height="420px"
+    regular-font="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    mono-font="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    font-size="default"
+    bg-color="#07070a"
+    text-color="#f3f4f6"
+    header-color="#050507"
+    primary-color="#f59e0b"
+    nav-bg-color="#0f0f15"
+    nav-text-color="#cbd5e1"
+    nav-hover-bg-color="#1a1a24"
+    nav-hover-text-color="#fbbf24"
+    nav-accent-color="#f59e0b"
+  >
+    <div slot="nav-logo" style="display:flex;align-items:center;gap:10px;padding:4px 0;">
+      <img src="../../../logo.png" alt="AK23 Studio Kits" style="height:28px;width:auto;border-radius:5px;" />
+      <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#f59e0b;">
+        Core API v1
+      </div>
+    </div>
 
-  <script src="https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui-bundle.js"></script>
-  <script src="https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui-standalone-preset.js"></script>
+    <div slot="footer" class="nav-slot-footer">
+      AK23 Studio Kits &copy; <span id="ak23-year"></span> &bull; Self-hosted RapiDoc OpenAPI Portal
+    </div>
+  </rapi-doc>
+
   <script>
-    window.onload = function() {
-      window.ui = SwaggerUIBundle({
-        url: "./openapi.json",
-        dom_id: '#swagger-ui',
-        deepLinking: true,
-        presets: [
-          SwaggerUIBundle.presets.apis,
-          SwaggerUIStandalonePreset
-        ],
-        plugins: [
-          SwaggerUIBundle.plugins.DownloadUrl
-        ],
-        layout: "BaseLayout",
-        defaultModelsExpandDepth: 1,
-        defaultModelExpandDepth: 1,
-        docExpansion: "list",
-        displayRequestDuration: true,
-        filter: true,
-        persistAuthorization: true
-      });
-    };
+    const docEl = document.getElementById('ak23-rapidoc');
+    const themeBtn = document.getElementById('themeToggle');
+    const layoutBtn = document.getElementById('layoutToggle');
+    document.getElementById('ak23-year').textContent = new Date().getFullYear();
+
+    function applyTheme(theme) {
+      document.body.setAttribute('data-theme', theme);
+      docEl.setAttribute('theme', theme);
+
+      if (theme === 'dark') {
+        docEl.setAttribute('bg-color', '#07070a');
+        docEl.setAttribute('text-color', '#f3f4f6');
+        docEl.setAttribute('nav-bg-color', '#0f0f15');
+        docEl.setAttribute('nav-text-color', '#cbd5e1');
+        docEl.setAttribute('nav-hover-bg-color', '#1a1a24');
+        docEl.setAttribute('nav-hover-text-color', '#fbbf24');
+        themeBtn.textContent = 'Light Mode';
+      } else {
+        docEl.setAttribute('bg-color', '#f8fafc');
+        docEl.setAttribute('text-color', '#0f172a');
+        docEl.setAttribute('nav-bg-color', '#ffffff');
+        docEl.setAttribute('nav-text-color', '#334155');
+        docEl.setAttribute('nav-hover-bg-color', '#f1f5f9');
+        docEl.setAttribute('nav-hover-text-color', '#d97706');
+        themeBtn.textContent = 'Dark Mode';
+      }
+      localStorage.setItem('ak23_docs_theme', theme);
+    }
+
+    const savedTheme = localStorage.getItem('ak23_docs_theme') || 'dark';
+    applyTheme(savedTheme);
+
+    themeBtn.addEventListener('click', () => {
+      const current = docEl.getAttribute('theme') || 'dark';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    });
+
+    layoutBtn.addEventListener('click', () => {
+      const current = docEl.getAttribute('render-style') || 'focused';
+      const next = current === 'focused' ? 'read' : 'focused';
+      docEl.setAttribute('render-style', next);
+      layoutBtn.textContent = next === 'focused' ? 'View: Focused' : 'View: Read All';
+    });
   </script>
 </body>
 </html>

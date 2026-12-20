@@ -13,13 +13,15 @@ ini_set('log_errors', '1');
 
 set_exception_handler(function (Throwable $e): void {
     error_log("API v1 Unhandled Exception: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
+    $appEnv = strtolower((string)($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: 'production'));
+    $isProd = ($appEnv === 'production');
     if (!headers_sent()) {
         http_response_code(500);
         header('Content-Type: application/json; charset=UTF-8');
     }
     echo json_encode([
         'error'     => 'server_error',
-        'message'   => $e->getMessage() ?: 'An internal server error occurred while processing the request.',
+        'message'   => $isProd ? 'An internal server error occurred while processing the request.' : ($e->getMessage() ?: 'An internal server error occurred while processing the request.'),
         'status'    => 500,
         'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
     ], JSON_UNESCAPED_SLASHES);
@@ -84,17 +86,20 @@ $router->addMiddleware(new RateLimitMiddleware(5000, 60, 60));
 $router->get('/health', function (Request $req): Response {
     $dbStatus = 'connected';
     $dbError = null;
+    $appEnv = strtolower((string)($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: 'production'));
+    $isProd = ($appEnv === 'production');
     try {
         $db = Database::getConnection();
         $db->query("SELECT 1");
     } catch (\Throwable $e) {
+        error_log("API v1 Health DB Error: " . $e->getMessage());
         $dbStatus = 'disconnected';
-        $dbError = $e->getMessage();
+        $dbError = $isProd ? 'Database connection unavailable' : $e->getMessage();
     }
 
     return Response::json([
         'status'    => ($dbStatus === 'connected') ? 'healthy' : 'degraded',
-        'version'   => '1.1.0',
+        'version'   => '1.2.0',
         'service'   => 'AK23 Studio Kits Core API',
         'database'  => [
             'status' => $dbStatus,
@@ -107,7 +112,10 @@ $router->get('/health', function (Request $req): Response {
 // ====================================================================
 // 2. OAuth 2.0 Asymmetric Key Exchange & JWT Issuance
 // ====================================================================
-$router->get('/oauth/sample-signature', [OAuthTokenController::class, 'sampleSignature']);
+$currentEnv = strtolower((string)($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: 'production'));
+if ($currentEnv !== 'production') {
+    $router->get('/oauth/sample-signature', [OAuthTokenController::class, 'sampleSignature']);
+}
 $router->post('/oauth/token', [OAuthTokenController::class, 'token']);
 
 // ====================================================================
