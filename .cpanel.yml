@@ -10,6 +10,6 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/$USER/public_html
     - /bin/mkdir -p $DEPLOYPATH
-    - /usr/bin/rsync -av --delete --exclude='.git/' --exclude='.github/' --exclude='.cpanel.yml' --exclude='.env' --exclude='.env.production' --exclude='.env.local' --exclude='uploads/' --exclude='storage/' --exclude='vendor/' --exclude='node_modules/' --exclude='tests/' --exclude='.well-known/' --exclude='cgi-bin/' --exclude='error_log' --exclude='php.ini' --exclude='.user.ini' ./ $DEPLOYPATH/
+    - /usr/bin/rsync -av --delete --exclude='.git/' --exclude='.github/' --exclude='.cpanel.yml' --exclude='.env' --exclude='.env.production' --exclude='.env.local' --exclude='uploads/' --exclude='storage/' --exclude='/vendor/' --exclude='node_modules/' --exclude='tests/' --exclude='.well-known/' --exclude='cgi-bin/' --exclude='error_log' --exclude='php.ini' --exclude='.user.ini' ./ $DEPLOYPATH/
     - /bin/bash -c "cd $DEPLOYPATH && SKIP_GIT_PULL=1 bash scripts/deploy_cpanel.sh"
 

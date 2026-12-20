@@ -5,11 +5,11 @@
 # Runs directly on the cPanel server (via GitHub Actions SSH, cPanel Git, or CLI):
 #   1. Fetches latest changes from GitHub and resets tracked files cleanly
 #   2. Cleans old/deleted codebase files while preserving .env, uploads/, storage/, vendor/
-#   3. Syncs fresh built JS/CSS from dist/assets/ -> assets/ (removing stale hashes)
-#   4. Updates Composer dependencies (if composer is installed on server)
+#   3. Syncs prebuilt JS/CSS from dist/assets/ -> assets/ (removing stale hashes)
+#   4. Verifies prebuilt root /vendor/ directory (NO server-side builds or composer install)
 #   5. Runs automated database backup + idempotent migrations (database/migrate.php)
 #   6. Enforces Linux POSIX permissions (0755 dirs, 0644 files)
-#   7. Verifies live API health endpoint
+#   7. Verifies live API health & RapiDoc API docs endpoints
 #
 # Usage on cPanel server:
 #   bash scripts/deploy_cpanel.sh
@@ -23,6 +23,7 @@ GIT_BRANCH="${GIT_BRANCH:-main}"
 SKIP_GIT_PULL="${SKIP_GIT_PULL:-0}"
 SKIP_DB_MIGRATE="${SKIP_DB_MIGRATE:-0}"
 HEALTH_URL="${HEALTH_URL:-https://ak23studiokits.com/api/v1/health}"
+DOCS_URL="${DOCS_URL:-https://ak23studiokits.com/api/v1/docs/}"
 
 # Prefer cPanel's EA-PHP 8.3/8.2 if available, otherwise fallback to php
 if [ -z "${PHP_BIN:-}" ]; then
@@ -54,14 +55,14 @@ if [ "${SKIP_GIT_PULL}" != "1" ] && [ -d ".git" ]; then
   git fetch origin "${GIT_BRANCH}" --prune
   git reset --hard "origin/${GIT_BRANCH}"
 
-  echo "[2/6] Cleaning stale codebase files (preserving .env, uploads, storage, vendor)..."
+  echo "[2/6] Cleaning stale codebase files (preserving .env, uploads, storage, root /vendor)..."
   git clean -fd \
     -e .env \
     -e .env.production \
     -e .env.local \
     -e uploads/ \
     -e storage/ \
-    -e vendor/ \
+    -e /vendor/ \
     -e .well-known/ \
     -e cgi-bin/ \
     -e error_log \
@@ -87,16 +88,14 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# 3. Install/update PHP Composer dependencies (if composer available)
+# 3. Verify prebuilt PHP Composer vendor/ (no server-side builds)
 # -----------------------------------------------------------------------------
 echo ""
-echo "[4/6] Checking PHP Composer dependencies..."
-if command -v composer >/dev/null 2>&1; then
-  composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
-elif [ -d "vendor" ]; then
-  echo "  [+] Composer CLI not installed on server; using synced vendor/ directory."
+echo "[4/6] Verifying prebuilt PHP Composer dependencies (no server-side build)..."
+if [ -d "vendor" ] && [ -f "vendor/autoload.php" ]; then
+  echo "  [OK] Prebuilt vendor/autoload.php found."
 else
-  echo "  [WARN] Neither composer CLI nor vendor/ directory found!"
+  echo "  [WARN] Prebuilt vendor/autoload.php missing — ensure vendor/ was synced from dev/CI!"
 fi
 
 # -----------------------------------------------------------------------------
@@ -126,13 +125,40 @@ chmod 0600 .env .env.production storage/jwt_secret.key storage/keys/*_private.pe
 # Clear transient rate-limit cache
 find storage/cache/ratelimit -type f -name '*.cache' -delete 2>/dev/null || true
 
-# Health check
-if command -v curl >/dev/null 2>&1 && [ -n "${HEALTH_URL}" ]; then
-  echo "  [*] Checking ${HEALTH_URL}..."
-  if curl -fsS --max-time 10 "${HEALTH_URL}" | grep -q '"healthy"'; then
-    echo "  [OK] Live health check passed!"
+# Verify production APP_ENV flag (never prints secret values)
+if [ -f ".env" ]; then
+  if grep -Eq '^APP_ENV=["'\'']?production["'\'']?$' .env; then
+    echo "  [OK] APP_ENV=production configured in .env"
   else
-    echo "  [WARN] Health check did not return 'healthy' (check .env or Apache config)."
+    echo "  [WARN] Set APP_ENV=production in .env to enable error masking, minified JSON, and disable /oauth/sample-signature."
+  fi
+fi
+
+# Verify self-hosted RapiDoc API docs assets exist
+if [ -f "api/v1/docs/index.html" ] && [ -f "api/v1/docs/openapi.json" ] && [ -f "api/v1/docs/vendor/rapidoc-min.js" ]; then
+  echo "  [OK] RapiDoc API docs bundle present (api/v1/docs/vendor/rapidoc-min.js)"
+else
+  echo "  [WARN] Missing RapiDoc API docs files in api/v1/docs/!"
+fi
+
+# Health & API docs HTTP checks
+if command -v curl >/dev/null 2>&1; then
+  if [ -n "${HEALTH_URL}" ]; then
+    echo "  [*] Checking ${HEALTH_URL}..."
+    if curl -fsS --max-time 10 "${HEALTH_URL}" | grep -q '"healthy"'; then
+      echo "  [OK] Live health check passed!"
+    else
+      echo "  [WARN] Health check did not return 'healthy' (check .env or Apache config)."
+    fi
+  fi
+  if [ -n "${DOCS_URL}" ]; then
+    echo "  [*] Checking ${DOCS_URL}..."
+    DOCS_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${DOCS_URL}" || echo '000')"
+    if [ "${DOCS_STATUS}" = "200" ]; then
+      echo "  [OK] RapiDoc API docs endpoint reachable (HTTP 200)!"
+    else
+      echo "  [WARN] RapiDoc API docs returned HTTP ${DOCS_STATUS}."
+    fi
   fi
 fi
 

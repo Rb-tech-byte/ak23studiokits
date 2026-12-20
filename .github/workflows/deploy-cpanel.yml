@@ -22,14 +22,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install Node dependencies
         run: npm ci
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
       - name: TypeScript type check
         run: npx tsc --noEmit
@@ -41,11 +44,18 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo, pdo_mysql, mbstring, curl, openssl, gd
+          extensions: pdo, pdo_mysql, mbstring, curl, openssl, gd, sodium, intl, zip
           tools: composer:v2
 
       - name: Install production Composer dependencies
         run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+      - name: Verify API docs bundle (RapiDoc & OpenAPI spec)
+        run: |
+          test -f api/v1/docs/index.html
+          test -f api/v1/docs/openapi.json
+          test -f api/v1/docs/vendor/rapidoc-min.js
+          php -r '$j = json_decode(file_get_contents("api/v1/docs/openapi.json"), true); if (!is_array($j) || empty($j["openapi"])) { fwrite(STDERR, "Invalid openapi.json\n"); exit(1); } echo "OpenAPI " . $j["openapi"] . " (API v" . ($j["info"]["version"] ?? "unknown") . ") OK\n";'
 
       - name: Lint PHP entrypoints, API, migrations, and dashboard
         run: |
@@ -156,12 +166,14 @@ jobs:
           CPANEL_SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
           CPANEL_DEPLOY_PATH: ${{ secrets.CPANEL_DEPLOY_PATH }}
           HEALTH_URL: ${{ secrets.HEALTH_URL }}
+          DOCS_URL: ${{ secrets.DOCS_URL }}
         run: |
           SSH_PORT="${CPANEL_SSH_PORT:-22}"
           DEPLOY_PATH="${CPANEL_DEPLOY_PATH:-public_html}"
           CHECK_URL="${HEALTH_URL:-https://ak23studiokits.com/api/v1/health}"
+          API_DOCS_URL="${DOCS_URL:-https://ak23studiokits.com/api/v1/docs/}"
 
           ssh -i ~/.ssh/cpanel_deploy_key -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new \
             "${CPANEL_USER}@${CPANEL_HOST}" \
-            "cd ${DEPLOY_PATH} && chmod +x scripts/deploy_cpanel.sh && SKIP_GIT_PULL=1 HEALTH_URL='${CHECK_URL}' bash scripts/deploy_cpanel.sh"
+            "cd ${DEPLOY_PATH} && chmod +x scripts/deploy_cpanel.sh && SKIP_GIT_PULL=1 HEALTH_URL='${CHECK_URL}' DOCS_URL='${API_DOCS_URL}' bash scripts/deploy_cpanel.sh"
 
